@@ -1,0 +1,267 @@
+{
+  "dataset": {
+    "name": "Nicolas-BZRD/Parallel_Global_Voices_English_French",
+    "seed": 42,
+    "sample_size": 500,
+    "raw_count": 342060,
+    "post_nonempty_count": 342060,
+    "post_length_ratio_count": 335035,
+    "post_dedup_count": 335035,
+    "filtered_out_total": 7025,
+    "filter_params": {
+      "min_words": 4,
+      "max_words": 120,
+      "min_chars": 15,
+      "max_chars": 800,
+      "min_ratio": 0.4,
+      "max_ratio": 2.5
+    }
+  },
+  "translation": {
+    "device": "cpu",
+    "device_name": "CPU",
+    "batch_size": 16,
+    "num_beams": 4,
+    "cache_path": "outputs\\translations.parquet",
+    "model1": {
+      "model_name": "Helsinki-NLP/opus-mt-en-fr",
+      "device": "cpu",
+      "dtype": "float32",
+      "batch_size": 16,
+      "num_beams": 4,
+      "num_sentences": 500,
+      "load_seconds": 235.773,
+      "inference_seconds": 136.254,
+      "elapsed_seconds": 372.027,
+      "sentences_per_sec": 3.67,
+      "from_cache": true
+    },
+    "model2": {
+      "model_name": "Helsinki-NLP/opus-mt-tc-big-en-fr",
+      "device": "cpu",
+      "dtype": "float32",
+      "batch_size": 16,
+      "num_beams": 4,
+      "num_sentences": 500,
+      "load_seconds": 346.706,
+      "inference_seconds": 238.748,
+      "elapsed_seconds": 585.454,
+      "sentences_per_sec": 2.094,
+      "from_cache": true
+    }
+  },
+  "sample_size": 500,
+  "model1": {
+    "name": "Helsinki-NLP/opus-mt-en-fr",
+    "corpus": {
+      "bleu": {
+        "score": 34.5911,
+        "bp": 0.985433,
+        "precisions": [
+          62.7801,
+          40.7011,
+          28.668,
+          20.7265
+        ],
+        "sys_len": 12539,
+        "ref_len": 12723,
+        "length_ratio": 0.9855,
+        "formatted": "BLEU = 34.59 62.8/40.7/28.7/20.7 (BP = 0.985 ratio = 0.986 hyp_len = 12539 ref_len = 12723)",
+        "signature": "nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp|version:2.6.0"
+      },
+      "chrf": {
+        "score": 60.628,
+        "formatted": "chrF2 = 60.63",
+        "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:0|space:no|version:2.6.0"
+      },
+      "chrfpp": {
+        "score": 58.0973,
+        "formatted": "chrF2++ = 58.10",
+        "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0"
+      }
+    },
+    "sentence_summary": {
+      "bleu": {
+        "mean": 32.1982,
+        "std": 21.2405,
+        "min": 0.0,
+        "q25": 16.1621,
+        "median": 28.7499,
+        "q75": 44.6419,
+        "iqr": 28.4798,
+        "max": 100.0
+      },
+      "chrf": {
+        "mean": 60.1252,
+        "std": 17.0408,
+        "min": 1.634,
+        "q25": 50.8213,
+        "median": 61.6668,
+        "q75": 70.5234,
+        "iqr": 19.702,
+        "max": 100.0
+      },
+      "chrfpp": {
+        "mean": 57.6771,
+        "std": 17.4126,
+        "min": 3.3808,
+        "q25": 47.7084,
+        "median": 58.8801,
+        "q75": 68.1255,
+        "iqr": 20.4171,
+        "max": 100.0
+      }
+    }
+  },
+  "model2": {
+    "name": "Helsinki-NLP/opus-mt-tc-big-en-fr",
+    "corpus": {
+      "bleu": {
+        "score": 34.5497,
+        "bp": 0.992347,
+        "precisions": [
+          62.1337,
+          40.4668,
+          28.4793,
+          20.5195
+        ],
+        "sys_len": 12626,
+        "ref_len": 12723,
+        "length_ratio": 0.9924,
+        "formatted": "BLEU = 34.55 62.1/40.5/28.5/20.5 (BP = 0.992 ratio = 0.992 hyp_len = 12626 ref_len = 12723)",
+        "signature": "nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp|version:2.6.0"
+      },
+      "chrf": {
+        "score": 61.1397,
+        "formatted": "chrF2 = 61.14",
+        "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:0|space:no|version:2.6.0"
+      },
+      "chrfpp": {
+        "score": 58.4692,
+        "formatted": "chrF2++ = 58.47",
+        "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0"
+      }
+    },
+    "sentence_summary": {
+      "bleu": {
+        "mean": 31.822,
+        "std": 20.453,
+        "min": 0.0,
+        "q25": 15.9054,
+        "median": 29.2771,
+        "q75": 42.9909,
+        "iqr": 27.0855,
+        "max": 100.0
+      },
+      "chrf": {
+        "mean": 60.6254,
+        "std": 16.8614,
+        "min": 1.6667,
+        "q25": 52.0135,
+        "median": 61.1647,
+        "q75": 71.4666,
+        "iqr": 19.4531,
+        "max": 100.0
+      },
+      "chrfpp": {
+        "mean": 58.0042,
+        "std": 17.1879,
+        "min": 3.4061,
+        "q25": 48.5229,
+        "median": 58.3041,
+        "q75": 68.868,
+        "iqr": 20.3451,
+        "max": 100.0
+      }
+    }
+  },
+  "comparison_m2_minus_m1": {
+    "bleu_diff_m2_minus_m1": -0.0414,
+    "chrf_diff_m2_minus_m1": 0.5117,
+    "chrfpp_diff_m2_minus_m1": 0.3719,
+    "m2_win_rate_chrf": 0.442,
+    "m2_loss_rate_chrf": 0.442,
+    "tie_rate_chrf": 0.116
+  },
+  "paired_bootstrap": {
+    "n_bootstrap": 1000,
+    "seed": 42,
+    "sentence_chrf": {
+      "mean_diff_m2_minus_m1": 0.5002,
+      "ci95_low": -0.167,
+      "ci95_high": 1.1707,
+      "p_value_two_sided": 0.148
+    },
+    "sentence_chrfpp": {
+      "mean_diff_m2_minus_m1": 0.3272,
+      "ci95_low": -0.3644,
+      "ci95_high": 1.0317,
+      "p_value_two_sided": 0.36
+    },
+    "sentence_bleu": {
+      "mean_diff_m2_minus_m1": -0.3762,
+      "ci95_low": -1.4233,
+      "ci95_high": 0.6177,
+      "p_value_two_sided": 0.462
+    },
+    "sacrebleu_corpus_paired_bs": {
+      "BLEU": {
+        "signature": "nrefs:1|bs:1000|seed:12345|case:mixed|eff:no|tok:13a|smooth:exp|version:2.6.0",
+        "systems": {
+          "model1": {
+            "score": 34.5911,
+            "p_value": null,
+            "mean": 34.5631,
+            "ci": 1.9107
+          },
+          "model2": {
+            "score": 34.5497,
+            "p_value": 0.3756,
+            "mean": 34.5097,
+            "ci": 1.863
+          }
+        }
+      },
+      "chrF2": {
+        "signature": "nrefs:1|bs:1000|seed:12345|case:mixed|eff:yes|nc:6|nw:0|space:no|version:2.6.0",
+        "systems": {
+          "model1": {
+            "score": 60.628,
+            "p_value": null,
+            "mean": 60.612,
+            "ci": 1.3325
+          },
+          "model2": {
+            "score": 61.1397,
+            "p_value": 0.037,
+            "mean": 61.136,
+            "ci": 1.2171
+          }
+        }
+      }
+    }
+  },
+  "typography_ablation_diagnostic": {
+    "description": "Diagnostic corpus scores after normalizing curly apostrophes/quotes and NBSP to ASCII equivalents.",
+    "curly_apostrophe_sentence_counts": {
+      "reference_rows": 0,
+      "model1_rows": 0,
+      "model2_rows": 145
+    },
+    "model1_normalized": {
+      "bleu": 34.8385,
+      "chrf": 60.7497,
+      "chrfpp": 58.2297
+    },
+    "model2_normalized": {
+      "bleu": 37.0609,
+      "chrf": 62.2076,
+      "chrfpp": 59.7595
+    },
+    "normalized_diff_m2_minus_m1": {
+      "bleu": 2.2224,
+      "chrf": 1.4579,
+      "chrfpp": 1.5298
+    }
+  }
+}

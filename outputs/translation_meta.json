@@ -1,0 +1,33 @@
+{
+  "device": "cpu",
+  "device_name": "CPU",
+  "batch_size": 16,
+  "num_beams": 4,
+  "cache_path": "outputs\\translations.parquet",
+  "model1": {
+    "model_name": "Helsinki-NLP/opus-mt-en-fr",
+    "device": "cpu",
+    "dtype": "float32",
+    "batch_size": 16,
+    "num_beams": 4,
+    "num_sentences": 500,
+    "load_seconds": 235.773,
+    "inference_seconds": 136.254,
+    "elapsed_seconds": 372.027,
+    "sentences_per_sec": 3.67,
+    "from_cache": true
+  },
+  "model2": {
+    "model_name": "Helsinki-NLP/opus-mt-tc-big-en-fr",
+    "device": "cpu",
+    "dtype": "float32",
+    "batch_size": 16,
+    "num_beams": 4,
+    "num_sentences": 500,
+    "load_seconds": 346.706,
+    "inference_seconds": 238.748,
+    "elapsed_seconds": 585.454,
+    "sentences_per_sec": 2.094,
+    "from_cache": true
+  }
+}
