@@ -36,4 +36,4 @@ jobs:
 
       - name: Run unit, config, artifact, and Streamlit smoke tests
         run: |
-          pytest -v tests/
+          python -m pytest -v tests/

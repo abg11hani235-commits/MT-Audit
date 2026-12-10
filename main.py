@@ -14,7 +14,6 @@ from src.data_loader import (
 )
 from src.error_analysis import extract_error_candidates
 from src.evaluate import evaluate_models
-from src.translate import run_or_load_translations
 
 
 def parse_args(
@@ -73,6 +72,8 @@ def main() -> int:
     print(f"[1/4] Saved N={len(sample_df)} sample rows (seed={args.seed}) to {sample_csv}")
 
     print(f"[2/4] Translating with Model 1 ({args.model1}) and Model 2 ({args.model2})...")
+    from src.translate import run_or_load_translations
+
     translated_df, translation_meta = run_or_load_translations(
         sample_df=sample_df,
         model1_name=args.model1,
