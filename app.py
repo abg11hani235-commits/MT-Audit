@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import time
 from pathlib import Path
@@ -12,15 +13,16 @@ import plotly.graph_objects as go
 import streamlit as st
 from sacrebleu.metrics import BLEU, CHRF
 
-BASE_DIR = Path(__file__).resolve().parent
-OUTPUTS_DIR = BASE_DIR / "outputs"
-METRICS_PATH = OUTPUTS_DIR / "metrics.json"
-ERROR_CANDIDATES_PATH = OUTPUTS_DIR / "error_candidates.csv"
-TRANSLATIONS_PATH = OUTPUTS_DIR / "translations.parquet"
+from src.config import GITHUB_REPO_URL, load_settings
 
-MODEL1_NAME = "Helsinki-NLP/opus-mt-en-fr"
-MODEL2_NAME = "Helsinki-NLP/opus-mt-tc-big-en-fr"
-GITHUB_REPO_URL = "https://github.com/abg11hani235-commits/MT-Audit"
+SETTINGS = load_settings()
+OUTPUTS_DIR = SETTINGS.output_dir
+METRICS_PATH = SETTINGS.metrics_path
+ERROR_CANDIDATES_PATH = SETTINGS.error_candidates_csv_path
+TRANSLATIONS_PATH = SETTINGS.translations_path
+
+MODEL1_NAME = SETTINGS.model1_name
+MODEL2_NAME = SETTINGS.model2_name
 
 LIVE_EXAMPLES: dict[str, tuple[str, str]] = {
     "Google Subjunctive (row 82370)": (
@@ -43,6 +45,321 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+
+def _inject_custom_css() -> None:
+    """Inject modern dark-slate Vercel/Linear/W&B styling for the dashboard."""
+    st.markdown(
+        """
+        <style>
+        /* Layout rhythm & typography */
+        .block-container {
+            padding-top: 1.5rem;
+            padding-bottom: 2.5rem;
+            max-width: 1380px;
+        }
+        [data-testid="stSidebar"] {
+            background-color: #0F172A;
+            border-right: 1px solid #1E293B;
+        }
+        [data-testid="stSidebar"] .block-container {
+            padding-top: 1.25rem;
+        }
+        hr {
+            border-color: #1E293B;
+            margin: 1.15rem 0;
+        }
+
+        /* Hero Header */
+        .mt-hero {
+            background: linear-gradient(135deg, rgba(30, 27, 75, 0.78) 0%, rgba(17, 24, 39, 0.96) 55%, rgba(15, 23, 42, 0.98) 100%);
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 1.35rem 1.7rem;
+            margin-bottom: 1.25rem;
+        }
+        .mt-hero-top {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.5rem;
+        }
+        .mt-hero-title {
+            font-size: 1.85rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: #F8FAFC;
+            margin: 0;
+            line-height: 1.2;
+        }
+        .mt-hero-subtitle {
+            color: #94A3B8;
+            font-size: 0.96rem;
+            line-height: 1.5;
+            margin: 0 0 0.85rem 0;
+        }
+        .mt-pill-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            align-items: center;
+        }
+        .mt-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.22rem 0.65rem;
+            border-radius: 9999px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #CBD5E1;
+            background-color: #1E293B;
+            border: 1px solid #334155;
+            font-variant-numeric: tabular-nums;
+        }
+        .mt-pill-accent {
+            color: #C7D2FE;
+            background-color: rgba(99, 102, 241, 0.16);
+            border-color: rgba(99, 102, 241, 0.45);
+        }
+        .mt-pill-green {
+            color: #A7F3D0;
+            background-color: rgba(16, 185, 129, 0.14);
+            border-color: rgba(16, 185, 129, 0.4);
+        }
+
+        /* KPI Metric Cards */
+        div[data-testid="stMetric"] {
+            background-color: #1E293B;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 1rem 1.15rem;
+        }
+        div[data-testid="stMetricLabel"] > div {
+            color: #94A3B8;
+            font-size: 0.82rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+        }
+        div[data-testid="stMetricValue"] > div {
+            color: #F8FAFC;
+            font-size: 1.75rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.25;
+        }
+        div[data-testid="stMetricDelta"] {
+            font-size: 0.78rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            margin-top: 0.25rem;
+        }
+
+        /* Pill-Styled Tabs */
+        .stTabs [data-baseweb="tab-list"] {
+            background-color: #111827;
+            border: 1px solid #1E293B;
+            border-radius: 12px;
+            padding: 5px;
+            gap: 6px;
+            margin-bottom: 1rem;
+        }
+        .stTabs [data-baseweb="tab"] {
+            height: auto;
+            padding: 0.55rem 1.15rem;
+            border-radius: 9px;
+            font-size: 0.94rem;
+            font-weight: 600;
+            color: #94A3B8;
+            background-color: transparent;
+            border: 1px solid transparent;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .stTabs [data-baseweb="tab"]:hover {
+            color: #F8FAFC;
+            background-color: rgba(30, 41, 59, 0.55);
+        }
+        .stTabs [aria-selected="true"] {
+            color: #F8FAFC !important;
+            background-color: #1E293B !important;
+            border: 1px solid rgba(99, 102, 241, 0.65) !important;
+        }
+        .stTabs [data-baseweb="tab-highlight"] {
+            display: none;
+        }
+        .stTabs [data-baseweb="tab-border"] {
+            display: none;
+        }
+
+        /* Sidebar Compact Cards */
+        .sb-brand {
+            padding: 0.25rem 0 0.6rem 0;
+        }
+        .sb-brand-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #F8FAFC;
+            margin: 0 0 0.2rem 0;
+        }
+        .sb-brand-sub {
+            font-size: 0.82rem;
+            color: #94A3B8;
+            margin: 0;
+            line-height: 1.4;
+        }
+        .sb-card {
+            background-color: #1E293B;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 0.8rem 0.9rem;
+            margin-bottom: 0.75rem;
+        }
+        .sb-card-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #94A3B8;
+            margin-bottom: 0.55rem;
+        }
+        .sb-model-row {
+            padding: 0.45rem 0.55rem;
+            border-radius: 8px;
+            background-color: #111827;
+            border: 1px solid #1E293B;
+            margin-bottom: 0.45rem;
+        }
+        .sb-model-row:last-child {
+            margin-bottom: 0;
+        }
+        .sb-model-role {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #94A3B8;
+            margin-bottom: 0.1rem;
+        }
+        .sb-model-role-m2 {
+            color: #A5B4FC;
+        }
+        .sb-model-name {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #F8FAFC;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sb-stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.45rem;
+        }
+        .sb-stat-cell {
+            background-color: #111827;
+            border: 1px solid #1E293B;
+            border-radius: 8px;
+            padding: 0.45rem 0.55rem;
+        }
+        .sb-stat-k {
+            font-size: 0.68rem;
+            color: #94A3B8;
+        }
+        .sb-stat-v {
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: #F8FAFC;
+            font-variant-numeric: tabular-nums;
+        }
+        .sb-link-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            font-size: 0.82rem;
+            color: #CBD5E1;
+        }
+        .sb-link-list a {
+            color: #818CF8;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .sb-link-list a:hover {
+            text-decoration: underline;
+        }
+
+        /* Accented Diagnostic Callout */
+        .mt-callout {
+            background-color: #1E1B4B;
+            border: 1px solid rgba(99, 102, 241, 0.38);
+            border-left: 4px solid #6366F1;
+            border-radius: 10px;
+            padding: 0.95rem 1.15rem;
+            color: #E2E8F0;
+            font-size: 0.88rem;
+            line-height: 1.55;
+            margin-top: 0.5rem;
+        }
+        .mt-callout strong {
+            color: #F8FAFC;
+        }
+        .mt-callout code {
+            background-color: rgba(15, 23, 42, 0.7);
+            color: #C7D2FE;
+            padding: 0.1rem 0.35rem;
+            border-radius: 4px;
+            font-size: 0.82rem;
+        }
+
+        /* Side-by-side Translation Cards (Explorer & Live Tabs) */
+        .mt-trans-card {
+            background-color: #111827;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 0.85rem 1rem;
+            margin-bottom: 0.4rem;
+        }
+        .mt-trans-m1 {
+            border-top: 3px solid #64748B;
+        }
+        .mt-trans-m2 {
+            border-top: 3px solid #6366F1;
+        }
+        .mt-trans-ref {
+            background-color: #0F172A;
+            border: 1px solid #1E293B;
+            border-radius: 10px;
+            padding: 0.75rem 0.95rem;
+            margin-bottom: 0.65rem;
+        }
+        .mt-trans-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #94A3B8;
+            margin-bottom: 0.35rem;
+        }
+        .mt-trans-body {
+            font-size: 0.94rem;
+            color: #F8FAFC;
+            line-height: 1.5;
+            word-break: break-word;
+        }
+        .mt-trans-meta {
+            margin-top: 0.55rem;
+            font-size: 0.78rem;
+            color: #94A3B8;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Expanders & Dataframes */
+        div[data-testid="stExpander"] {
+            background-color: #111827;
+            border: 1px solid #1E293B;
+            border-radius: 10px;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 @st.cache_data(show_spinner=False)
@@ -107,11 +424,12 @@ def load_marian_model(model_name: str) -> tuple[Any, Any, str]:
         device = torch.device("cpu")
         dtype = torch.float32
 
-    tokenizer = MarianTokenizer.from_pretrained(model_name)
+    auth_kwargs: dict[str, Any] = {"token": SETTINGS.hf_token} if SETTINGS.hf_token else {}
+    tokenizer = MarianTokenizer.from_pretrained(model_name, **auth_kwargs)
     try:
-        model = MarianMTModel.from_pretrained(model_name, dtype=dtype)
+        model = MarianMTModel.from_pretrained(model_name, dtype=dtype, **auth_kwargs)
     except TypeError:
-        model = MarianMTModel.from_pretrained(model_name, torch_dtype=dtype)
+        model = MarianMTModel.from_pretrained(model_name, torch_dtype=dtype, **auth_kwargs)
 
     model = model.to(device=device, dtype=dtype)
     model.eval()
@@ -150,36 +468,119 @@ def _extract_unique_tags(series: pd.Series) -> list[str]:
     return sorted(tags)
 
 
+def _short_model_id(model_id: str) -> tuple[str, str]:
+    if "/" in model_id:
+        org, name = model_id.split("/", 1)
+        return org, name
+    return "Model", model_id
+
+
+def _render_hero_header(metrics: dict[str, Any] | None) -> None:
+    ds_info = (metrics or {}).get("dataset", {})
+    sample_n = (metrics or {}).get("sample_size", SETTINGS.sample_size)
+    seed_val = ds_info.get("seed", SETTINGS.seed)
+
+    st.markdown(
+        f"""
+        <div class="mt-hero">
+            <div class="mt-hero-top">
+                <h1 class="mt-hero-title">MT-Audit</h1>
+                <div class="mt-pill-row">
+                    <span class="mt-pill mt-pill-accent">EN → FR</span>
+                    <span class="mt-pill">N = {int(sample_n)}</span>
+                    <span class="mt-pill">Seed {int(seed_val)}</span>
+                    <span class="mt-pill mt-pill-green">Global Voices · CC BY 3.0</span>
+                </div>
+            </div>
+            <p class="mt-hero-subtitle">
+                Benchmarking neural machine translation models on Parallel Global Voices with
+                <code>sacrebleu</code> significance testing, typography ablation diagnostics, and
+                sentence-level error inspection.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def _render_sidebar(metrics: dict[str, Any] | None) -> None:
+    ds_info = (metrics or {}).get("dataset", {})
+    sample_n = (metrics or {}).get("sample_size", SETTINGS.sample_size)
+    seed_val = ds_info.get("seed", SETTINGS.seed)
+    raw_count = ds_info.get("raw_count", 342060)
+    dedup_count = ds_info.get("post_dedup_count", 335035)
+
+    m1_org, m1_short = _short_model_id(MODEL1_NAME)
+    m2_org, m2_short = _short_model_id(MODEL2_NAME)
+
     with st.sidebar:
-        st.title("🌐 MT-Audit")
-        st.caption("English → French Neural Machine Translation Evaluation & Error Analysis")
-        st.divider()
-
-        ds_info = (metrics or {}).get("dataset", {})
-        sample_n = (metrics or {}).get("sample_size", 500)
-        seed_val = ds_info.get("seed", 42)
-        raw_count = ds_info.get("raw_count", 342060)
-        dedup_count = ds_info.get("post_dedup_count", 335035)
-
-        st.markdown("### Evaluation Setup")
         st.markdown(
-            f"- **Corpus:** Parallel Global Voices (EN–FR)\n"
-            f"- **Raw / Filtered:** `{raw_count:,}` / `{dedup_count:,}` pairs\n"
-            f"- **Sample:** `N = {sample_n}` (`seed = {seed_val}`)\n"
-            f"- **Model 1:** `{MODEL1_NAME}`\n"
-            f"- **Model 2:** `{MODEL2_NAME}`"
+            """
+            <div class="sb-brand">
+                <div class="sb-brand-title">🌐 MT-Audit</div>
+                <p class="sb-brand-sub">EN → FR NMT Evaluation Suite</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
-        st.divider()
-        st.markdown("### Links & Attribution")
-        st.markdown(f"- [GitHub Repository]({GITHUB_REPO_URL})")
         st.markdown(
-            "- **Corpus Credit:** [Global Voices](https://globalvoices.org/) "
-            "(ILSP Parallel Global Voices / `Nicolas-BZRD/Parallel_Global_Voices_English_French`)"
+            f"""
+            <div class="sb-card">
+                <div class="sb-card-label">Evaluated Models</div>
+                <div class="sb-model-row">
+                    <div class="sb-model-role">Model 1 · Baseline ({html.escape(m1_org)})</div>
+                    <div class="sb-model-name" title="{html.escape(MODEL1_NAME)}">{html.escape(m1_short)}</div>
+                </div>
+                <div class="sb-model-row">
+                    <div class="sb-model-role sb-model-role-m2">Model 2 · Transformer-Big ({html.escape(m2_org)})</div>
+                    <div class="sb-model-name" title="{html.escape(MODEL2_NAME)}">{html.escape(m2_short)}</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
+
         st.markdown(
-            "- **Data License:** [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)"
+            f"""
+            <div class="sb-card">
+                <div class="sb-card-label">Dataset & Sampling</div>
+                <div class="sb-stat-grid">
+                    <div class="sb-stat-cell">
+                        <div class="sb-stat-k">Raw Pairs</div>
+                        <div class="sb-stat-v">{raw_count:,}</div>
+                    </div>
+                    <div class="sb-stat-cell">
+                        <div class="sb-stat-k">Filtered</div>
+                        <div class="sb-stat-v">{dedup_count:,}</div>
+                    </div>
+                    <div class="sb-stat-cell">
+                        <div class="sb-stat-k">Sample</div>
+                        <div class="sb-stat-v">{sample_n}</div>
+                    </div>
+                    <div class="sb-stat-cell">
+                        <div class="sb-stat-k">Seed</div>
+                        <div class="sb-stat-v">{seed_val}</div>
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        st.markdown(
+            f"""
+            <div class="sb-card">
+                <div class="sb-card-label">Attribution & Links</div>
+                <div class="sb-link-list">
+                    <a href="{html.escape(GITHUB_REPO_URL)}" target="_blank">GitHub · MT-Audit</a>
+                    <a href="https://huggingface.co/datasets/Nicolas-BZRD/Parallel_Global_Voices_English_French" target="_blank">Parallel Global Voices (HF)</a>
+                    <a href="https://globalvoices.org/" target="_blank">Global Voices Corpus</a>
+                    <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank">Data License · CC BY 3.0</a>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
 
@@ -224,7 +625,7 @@ def _render_evaluation_tab(metrics: dict[str, Any], translations_df: pd.DataFram
         )
 
     st.divider()
-    col_left, col_right = st.columns([1.25, 1.0])
+    col_left, col_right = st.columns([1.22, 1.0])
 
     with col_left:
         st.subheader("Typography-Normalization Ablation (`’` → `'`)")
@@ -251,7 +652,8 @@ def _render_evaluation_tab(metrics: dict[str, Any], translations_df: pd.DataFram
                         y=m1_vals,
                         text=[f"{v:.2f}" for v in m1_vals],
                         textposition="outside",
-                        marker_color="#64748B",
+                        textfont=dict(color="#CBD5E1", size=11),
+                        marker=dict(color="#64748B", line=dict(color="#94A3B8", width=0.5)),
                     ),
                     go.Bar(
                         name="Model 2 (opus-mt-tc-big-en-fr)",
@@ -259,57 +661,134 @@ def _render_evaluation_tab(metrics: dict[str, Any], translations_df: pd.DataFram
                         y=m2_vals,
                         text=[f"{v:.2f}" for v in m2_vals],
                         textposition="outside",
-                        marker_color="#2563EB",
+                        textfont=dict(color="#F8FAFC", size=11),
+                        marker=dict(color="#6366F1", line=dict(color="#818CF8", width=0.75)),
                     ),
                 ]
             )
+            bleu_gain = typo["model2_normalized"]["bleu"] - m2_corp["bleu"]["score"]
+            fig.add_annotation(
+                x="Normalized BLEU",
+                y=m2_vals[1] + 6.5,
+                text=f"+{bleu_gain:.2f} BLEU",
+                showarrow=False,
+                font=dict(color="#10B981", size=11, family="sans-serif"),
+                bgcolor="rgba(16, 185, 129, 0.14)",
+                bordercolor="rgba(16, 185, 129, 0.45)",
+                borderpad=4,
+            )
             fig.update_layout(
                 barmode="group",
-                yaxis_title="SacreBLEU Score (0–100)",
-                yaxis=dict(range=[0, 75]),
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-                margin=dict(t=40, b=20, l=20, r=20),
-                height=390,
+                bargap=0.26,
+                bargroupgap=0.1,
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                font=dict(color="#E2E8F0", size=12),
+                yaxis=dict(
+                    title="SacreBLEU Score (0–100)",
+                    range=[0, 76],
+                    gridcolor="#1E293B",
+                    zerolinecolor="#334155",
+                ),
+                xaxis=dict(gridcolor="rgba(0,0,0,0)"),
+                legend=dict(
+                    orientation="h",
+                    yanchor="top",
+                    y=-0.16,
+                    xanchor="center",
+                    x=0.5,
+                    bgcolor="rgba(0,0,0,0)",
+                ),
+                margin=dict(t=40, b=70, l=16, r=16),
+                height=405,
             )
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(
+                fig,
+                use_container_width=True,
+                theme=None,
+                config={"displayModeBar": False},
+            )
 
             curly = typo["curly_apostrophe_sentence_counts"]
-            st.info(
-                f"**Why raw BLEU hid Model 2's gain:** `{curly['model2_rows']}` / `{metrics['sample_size']}` "
-                f"Model 2 outputs (`29.0%`) emit typographic curly apostrophes (`’`, U+2019), compared to "
-                f"`{curly['reference_rows']}` in the human references and `{curly['model1_rows']}` in Model 1. "
-                f"Because `sacrebleu` `tok:13a` treats `’` differently from `'`, normalizing punctuation raises "
-                f"Model 2 BLEU from **{m2_corp['bleu']['score']:.2f} → {typo['model2_normalized']['bleu']:.2f}** "
-                f"(**+{typo['model2_normalized']['bleu'] - m2_corp['bleu']['score']:.2f}**), reversing the gap to "
-                f"**{typo['normalized_diff_m2_minus_m1']['bleu']:+.2f} BLEU**."
+            st.markdown(
+                f"""
+                <div class="mt-callout">
+                    <strong>Why raw BLEU hid Model 2's gain:</strong>
+                    <code>{curly['model2_rows']} / {metrics['sample_size']}</code> Model 2 outputs
+                    (<strong>29.0%</strong>) emit typographic curly apostrophes (<code>’</code>, U+2019),
+                    compared to <code>{curly['reference_rows']}</code> in human references and
+                    <code>{curly['model1_rows']}</code> in Model 1. Under <code>tok:13a</code>, normalizing
+                    punctuation raises Model 2 BLEU from <strong>{m2_corp['bleu']['score']:.2f} →
+                    {typo['model2_normalized']['bleu']:.2f}</strong>
+                    (<strong>+{bleu_gain:.2f}</strong>), flipping the comparison to
+                    <strong>{typo['normalized_diff_m2_minus_m1']['bleu']:+.2f} BLEU</strong>.
+                </div>
+                """,
+                unsafe_allow_html=True,
             )
 
     with col_right:
         st.subheader("Sentence-Level ΔchrF (Model 2 − Model 1)")
         if translations_df is not None and "delta_chrf" in translations_df.columns:
-            win_count = int((translations_df["delta_chrf"] > 0).sum())
-            tie_count = int((translations_df["delta_chrf"] == 0).sum())
-            loss_count = int((translations_df["delta_chrf"] < 0).sum())
+            deltas_series = translations_df["delta_chrf"]
+            m2_better = deltas_series[deltas_series > 0]
+            m1_or_tie = deltas_series[deltas_series <= 0]
+
+            win_count = int((deltas_series > 0).sum())
+            tie_count = int((deltas_series == 0).sum())
+            loss_count = int((deltas_series < 0).sum())
 
             hist = go.Figure(
                 data=[
                     go.Histogram(
-                        x=translations_df["delta_chrf"],
-                        nbinsx=35,
-                        marker_color="#2563EB",
-                        opacity=0.85,
-                        name="Sentence ΔchrF",
-                    )
+                        x=m1_or_tie,
+                        xbins=dict(size=2.5),
+                        marker=dict(color="#64748B", line=dict(color="#0B1120", width=0.6)),
+                        opacity=0.88,
+                        name="M1 Wins / Ties (Δ ≤ 0)",
+                    ),
+                    go.Histogram(
+                        x=m2_better,
+                        xbins=dict(size=2.5),
+                        marker=dict(color="#10B981", line=dict(color="#0B1120", width=0.6)),
+                        opacity=0.9,
+                        name="M2 Gains (Δ > 0)",
+                    ),
                 ]
             )
-            hist.add_vline(x=0.0, line_dash="dash", line_color="#DC2626")
+            hist.add_vline(x=0.0, line_dash="dash", line_color="#6366F1", line_width=2)
             hist.update_layout(
-                xaxis_title="ΔchrF (Model 2 − Model 1)",
-                yaxis_title="Sentence Count",
-                margin=dict(t=40, b=20, l=20, r=20),
-                height=390,
+                barmode="overlay",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                font=dict(color="#E2E8F0", size=12),
+                xaxis=dict(
+                    title="ΔchrF (Model 2 − Model 1)",
+                    gridcolor="#1E293B",
+                    zerolinecolor="#334155",
+                ),
+                yaxis=dict(
+                    title="Sentence Count",
+                    gridcolor="#1E293B",
+                    zerolinecolor="#334155",
+                ),
+                legend=dict(
+                    orientation="h",
+                    yanchor="top",
+                    y=-0.16,
+                    xanchor="center",
+                    x=0.5,
+                    bgcolor="rgba(0,0,0,0)",
+                ),
+                margin=dict(t=40, b=70, l=16, r=16),
+                height=405,
             )
-            st.plotly_chart(hist, use_container_width=True)
+            st.plotly_chart(
+                hist,
+                use_container_width=True,
+                theme=None,
+                config={"displayModeBar": False},
+            )
             st.caption(
                 f"Head-to-head sentence chrF (`N={len(translations_df)}`): "
                 f"**{win_count}** Model 2 wins ({win_count / len(translations_df):.1%}) · "
@@ -346,7 +825,34 @@ def _render_evaluation_tab(metrics: dict[str, Any], translations_df: pd.DataFram
             "CPU Throughput (sent/s)": m2_tr.get("sentences_per_sec"),
         },
     ]
-    st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
+    st.dataframe(
+        pd.DataFrame(summary_rows),
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "Model": st.column_config.TextColumn("Model Checkpoint", width="medium"),
+            "Corpus BLEU": st.column_config.ProgressColumn(
+                "Corpus BLEU", min_value=0, max_value=100, format="%.2f"
+            ),
+            "Norm. BLEU": st.column_config.ProgressColumn(
+                "Norm. BLEU", min_value=0, max_value=100, format="%.2f"
+            ),
+            "Corpus chrF": st.column_config.ProgressColumn(
+                "Corpus chrF", min_value=0, max_value=100, format="%.2f"
+            ),
+            "Corpus chrF++": st.column_config.ProgressColumn(
+                "Corpus chrF++", min_value=0, max_value=100, format="%.2f"
+            ),
+            "Brevity Penalty": st.column_config.NumberColumn("Brevity Penalty", format="%.4f"),
+            "Length Ratio": st.column_config.NumberColumn("Length Ratio", format="%.4f"),
+            "Median Sent. chrF": st.column_config.ProgressColumn(
+                "Median Sent. chrF", min_value=0, max_value=100, format="%.2f"
+            ),
+            "CPU Throughput (sent/s)": st.column_config.NumberColumn(
+                "CPU Speed (sent/s)", format="%.2f"
+            ),
+        },
+    )
 
     with st.expander("SacreBLEU Signatures & Paired Bootstrap Details"):
         st.markdown(
@@ -473,7 +979,25 @@ def _render_error_explorer_tab(candidates_df: pd.DataFrame) -> None:
         "hyp_model2",
     ]
     existing_cols = [c for c in display_cols if c in filtered.columns]
-    st.dataframe(filtered[existing_cols], use_container_width=True, height=340, hide_index=True)
+    st.dataframe(
+        filtered[existing_cols],
+        use_container_width=True,
+        height=340,
+        hide_index=True,
+        column_config={
+            "row_id": st.column_config.NumberColumn("Row ID", format="%d"),
+            "diagnostic_flags": st.column_config.TextColumn("Diagnostic Flags", width="medium"),
+            "m1_chrf": st.column_config.ProgressColumn(
+                "M1 chrF", min_value=0, max_value=100, format="%.1f"
+            ),
+            "m2_chrf": st.column_config.ProgressColumn(
+                "M2 chrF", min_value=0, max_value=100, format="%.1f"
+            ),
+            "delta_chrf": st.column_config.NumberColumn("ΔchrF", format="%+.1f"),
+            "m1_bleu": st.column_config.NumberColumn("M1 BLEU", format="%.1f"),
+            "m2_bleu": st.column_config.NumberColumn("M2 BLEU", format="%.1f"),
+        },
+    )
 
     st.download_button(
         label="Download Filtered Candidates (CSV)",
@@ -495,23 +1019,46 @@ def _render_error_explorer_tab(candidates_df: pd.DataFrame) -> None:
             f"M2 chrF={row['m2_chrf']:.1f} (Δ {row['delta_chrf']:+.1f}) | [{flags_label}]"
         )
         with st.expander(header, expanded=(idx == 0)):
-            st.markdown(f"**English Source (`en`):** {row['en']}")
-            st.markdown(f"**Human Reference (`fr`):** {row['fr']}")
-            st.caption(f"Selection reasons: `{row['selection_reasons']}`")
+            st.markdown(
+                f"""
+                <div class="mt-trans-ref">
+                    <div class="mt-trans-title">Source (EN) & Reference (FR) · Selection: {html.escape(str(row['selection_reasons']))}</div>
+                    <div class="mt-trans-body"><strong>EN:</strong> {html.escape(str(row['en']))}</div>
+                    <div class="mt-trans-body" style="margin-top:0.4rem;"><strong>FR:</strong> {html.escape(str(row['fr']))}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
             left, right = st.columns(2)
             with left:
-                st.markdown(f"**Model 1 (`{MODEL1_NAME}`)**")
-                st.info(str(row["hyp_model1"]))
-                st.caption(
-                    f"Sentence BLEU: `{row['m1_bleu']:.2f}` | "
-                    f"chrF: `{row['m1_chrf']:.2f}` | chrF++: `{row['m1_chrfpp']:.2f}`"
+                st.markdown(
+                    f"""
+                    <div class="mt-trans-card mt-trans-m1">
+                        <div class="mt-trans-title">Model 1 · {html.escape(MODEL1_NAME)}</div>
+                        <div class="mt-trans-body">{html.escape(str(row['hyp_model1']))}</div>
+                        <div class="mt-trans-meta">
+                            BLEU: <strong>{row['m1_bleu']:.2f}</strong> ·
+                            chrF: <strong>{row['m1_chrf']:.2f}</strong> ·
+                            chrF++: <strong>{row['m1_chrfpp']:.2f}</strong>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
                 )
             with right:
-                st.markdown(f"**Model 2 (`{MODEL2_NAME}`)**")
-                st.success(str(row["hyp_model2"]))
-                st.caption(
-                    f"Sentence BLEU: `{row['m2_bleu']:.2f}` | "
-                    f"chrF: `{row['m2_chrf']:.2f}` | chrF++: `{row['m2_chrfpp']:.2f}`"
+                st.markdown(
+                    f"""
+                    <div class="mt-trans-card mt-trans-m2">
+                        <div class="mt-trans-title">Model 2 · {html.escape(MODEL2_NAME)}</div>
+                        <div class="mt-trans-body">{html.escape(str(row['hyp_model2']))}</div>
+                        <div class="mt-trans-meta">
+                            BLEU: <strong>{row['m2_bleu']:.2f}</strong> ·
+                            chrF: <strong>{row['m2_chrf']:.2f}</strong> ·
+                            chrF++: <strong>{row['m2_chrfpp']:.2f}</strong>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
                 )
 
 
@@ -561,13 +1108,33 @@ def _render_live_comparison_tab() -> None:
 
         col1, col2 = st.columns(2)
         with col1:
-            st.markdown(f"#### Model 1 (`{MODEL1_NAME}`)")
-            st.info(hyp1)
-            st.caption(f"Latency: `{t1:.2f}s` on `{dev1}` · Curly apostrophe `’`: `{'Yes' if '’' in hyp1 else 'No'}`")
+            st.markdown(
+                f"""
+                <div class="mt-trans-card mt-trans-m1">
+                    <div class="mt-trans-title">Model 1 · {html.escape(MODEL1_NAME)}</div>
+                    <div class="mt-trans-body">{html.escape(hyp1)}</div>
+                    <div class="mt-trans-meta">
+                        Latency: <strong>{t1:.2f}s</strong> on <code>{html.escape(dev1)}</code> ·
+                        Curly apostrophe <code>’</code>: <strong>{'Yes' if '’' in hyp1 else 'No'}</strong>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
         with col2:
-            st.markdown(f"#### Model 2 (`{MODEL2_NAME}`)")
-            st.success(hyp2)
-            st.caption(f"Latency: `{t2:.2f}s` on `{dev2}` · Curly apostrophe `’`: `{'Yes' if '’' in hyp2 else 'No'}`")
+            st.markdown(
+                f"""
+                <div class="mt-trans-card mt-trans-m2">
+                    <div class="mt-trans-title">Model 2 · {html.escape(MODEL2_NAME)}</div>
+                    <div class="mt-trans-body">{html.escape(hyp2)}</div>
+                    <div class="mt-trans-meta">
+                        Latency: <strong>{t2:.2f}s</strong> on <code>{html.escape(dev2)}</code> ·
+                        Curly apostrophe <code>’</code>: <strong>{'Yes' if '’' in hyp2 else 'No'}</strong>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
         if clean_ref:
             sent_bleu = BLEU(effective_order=True)
@@ -603,15 +1170,29 @@ def _render_live_comparison_tab() -> None:
                     },
                 ]
             )
-            st.dataframe(score_table, use_container_width=True, hide_index=True)
+            st.dataframe(
+                score_table,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Raw BLEU": st.column_config.ProgressColumn(
+                        "Raw BLEU", min_value=0, max_value=100, format="%.2f"
+                    ),
+                    "Norm. BLEU": st.column_config.ProgressColumn(
+                        "Norm. BLEU", min_value=0, max_value=100, format="%.2f"
+                    ),
+                    "Raw chrF": st.column_config.ProgressColumn(
+                        "Raw chrF", min_value=0, max_value=100, format="%.2f"
+                    ),
+                    "Norm. chrF": st.column_config.ProgressColumn(
+                        "Norm. chrF", min_value=0, max_value=100, format="%.2f"
+                    ),
+                },
+            )
 
 
 def main() -> None:
-    st.title("🌐 MT-Audit: English → French Machine Translation Evaluation")
-    st.markdown(
-        "Systematic automatic evaluation and error analysis comparing **`Helsinki-NLP/opus-mt-en-fr`** "
-        "and **`Helsinki-NLP/opus-mt-tc-big-en-fr`** on the **Parallel Global Voices** corpus."
-    )
+    _inject_custom_css()
 
     metrics: dict[str, Any] | None = None
     candidates_df: pd.DataFrame | None = None
@@ -629,6 +1210,7 @@ def main() -> None:
 
     translations_df = load_translations()
     _render_sidebar(metrics)
+    _render_hero_header(metrics)
 
     tab1, tab2, tab3 = st.tabs(
         [

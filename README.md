@@ -47,8 +47,11 @@ Full sentence-level evidence across **24 verified examples** is documented in [R
 
 ```text
 MT-Audit/
+├── .github/
+│   └── workflows/
+│       └── ci.yml             # GitHub Actions CI running pytest on Python 3.11 / 3.12
 ├── .streamlit/
-│   └── config.toml            # Streamlit theme & browser configuration
+│   └── config.toml            # Streamlit dark theme & telemetry opt-out
 ├── outputs/                   # Precomputed reproducible artifacts (tracked for Cloud deploy)
 │   ├── sample_ids.csv         # N=500 deterministic sample with raw row_ids (seed=42)
 │   ├── translations.parquet   # Cached Model 1 & Model 2 translations + sentence scores
@@ -57,18 +60,22 @@ MT-Audit/
 │   └── error_candidates.json  # Structured JSON mirror of error candidates
 ├── src/
 │   ├── __init__.py
+│   ├── config.py              # Centralized model IDs, paths, & .env / env-var settings
 │   ├── data_loader.py         # Dataset loading, cleaning, filtering, & seeded sampling
 │   ├── translate.py           # Auto-device batched inference + incremental Parquet caching
 │   ├── evaluate.py            # SacreBLEU corpus/sentence scoring & paired bootstrap tests
 │   └── error_analysis.py      # Diagnostic tagging & candidate extraction
 ├── tests/
 │   ├── test_pipeline.py       # Unit & generated-artifact tests
+│   ├── test_config.py         # Settings, .env, & CLI override tests
 │   └── test_app.py            # Streamlit AppTest UI & lazy-loading smoke tests
+├── .env.example               # Example environment configuration template
+├── .gitignore
 ├── app.py                     # 3-tab interactive Streamlit dashboard (MT-Audit)
+├── LICENSE                    # MIT (code) + CC BY 3.0 (Global Voices data attribution)
 ├── main.py                    # End-to-end CLI pipeline runner
 ├── REPORT.md                  # Full evaluation & error analysis report
-├── requirements.txt           # CPU-compatible Python dependencies
-└── .gitignore
+└── requirements.txt           # CPU-compatible Python dependencies
 ```
 
 ---
@@ -92,6 +99,7 @@ streamlit run app.py
 - **Tab 3 — Live Model Comparison:** Lazy-loads `Helsinki-NLP/opus-mt-en-fr` and `Helsinki-NLP/opus-mt-tc-big-en-fr` via `@st.cache_resource` only when **Translate & Compare** is clicked, scoring optional French references live with `sacrebleu`.
 
 ### 3. Re-Run the Evaluation Pipeline (CLI)
+Copy `.env.example` to `.env` if you want to customize `MT_SAMPLE_SIZE`, `MT_SEED`, `MT_DEVICE`, `MT_OUTPUT_DIR`, or `HF_TOKEN`, or pass explicit CLI flags (CLI flags always take precedence):
 ```bash
 python main.py --sample-size 500 --seed 42
 ```
@@ -116,6 +124,7 @@ pytest -v tests/
 
 ## Attribution & License
 
+- **Code License:** Source code in this repository is licensed under the [MIT License](LICENSE).
 - **Dataset Attribution:** Parallel English–French journalistic segments are drawn from the **Parallel Global Voices** corpus, originally created and translated by volunteer contributors at [**Global Voices**](https://globalvoices.org/), compiled by the Institute for Language and Speech Processing (ILSP; Prokopidis et al., 2015), and hosted on Hugging Face as [`Nicolas-BZRD/Parallel_Global_Voices_English_French`](https://huggingface.co/datasets/Nicolas-BZRD/Parallel_Global_Voices_English_French).
 - **Dataset License:** Content from Global Voices is used and attributed under the [**Creative Commons Attribution 3.0 Unported (CC BY 3.0)**](https://creativecommons.org/licenses/by/3.0/) license.
 - **Model Attribution:** Evaluated models (`Helsinki-NLP/opus-mt-en-fr` and `Helsinki-NLP/opus-mt-tc-big-en-fr`) are part of the OPUS-MT project (Tiedemann & Thottingal, 2020; CC BY 4.0).

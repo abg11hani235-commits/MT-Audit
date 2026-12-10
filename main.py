@@ -4,43 +4,49 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from typing import Sequence
 
+from src.config import Settings, load_settings
 from src.data_loader import (
-    DEFAULT_DATASET_NAME,
     clean_and_filter_dataset,
     load_raw_dataset,
     sample_dataset,
 )
 from src.error_analysis import extract_error_candidates
 from src.evaluate import evaluate_models
-from src.translate import DEFAULT_MODEL1, DEFAULT_MODEL2, run_or_load_translations
+from src.translate import run_or_load_translations
 
 
-def parse_args() -> argparse.Namespace:
-    """Parse command-line options for the MT evaluation pipeline."""
+def parse_args(
+    argv: Sequence[str] | None = None,
+    settings: Settings | None = None,
+) -> argparse.Namespace:
+    """Parse command-line options with env-var defaults from src.config."""
+    cfg = settings or load_settings()
     parser = argparse.ArgumentParser(
         description="Evaluate English-to-French NMT models on Parallel Global Voices."
     )
-    parser.add_argument("--dataset", default=DEFAULT_DATASET_NAME)
-    parser.add_argument("--sample-size", type=int, default=500)
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--model1", default=DEFAULT_MODEL1)
-    parser.add_argument("--model2", default=DEFAULT_MODEL2)
+    parser.add_argument("--dataset", default=cfg.dataset_name)
+    parser.add_argument("--sample-size", type=int, default=cfg.sample_size)
+    parser.add_argument("--seed", type=int, default=cfg.seed)
+    parser.add_argument("--model1", default=cfg.model1_name)
+    parser.add_argument("--model2", default=cfg.model2_name)
     parser.add_argument("--batch-size", type=int, default=None)
-    parser.add_argument("--num-beams", type=int, default=4)
-    parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
-    parser.add_argument("--output-dir", default="outputs")
+    parser.add_argument("--num-beams", type=int, default=cfg.num_beams)
+    parser.add_argument("--device", default=cfg.device, choices=["auto", "cpu", "cuda", "mps"])
+    parser.add_argument("--output-dir", default=str(cfg.output_dir))
     parser.add_argument(
         "--force-translate",
         action="store_true",
         help="Re-run translation inference even if cached translations.parquet exists.",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def main() -> int:
     """Run data loading, translation, evaluation, and error candidate extraction."""
-    args = parse_args()
+    settings = load_settings()
+    args = parse_args(settings=settings)
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -76,6 +82,7 @@ def main() -> int:
         batch_size=args.batch_size,
         num_beams=args.num_beams,
         force_retranslate=args.force_translate,
+        hf_token=settings.hf_token,
     )
 
     run_metadata = {

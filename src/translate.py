@@ -12,8 +12,7 @@ import pandas as pd
 import torch
 from transformers import MarianMTModel, MarianTokenizer
 
-DEFAULT_MODEL1 = "Helsinki-NLP/opus-mt-en-fr"
-DEFAULT_MODEL2 = "Helsinki-NLP/opus-mt-tc-big-en-fr"
+from src.config import DEFAULT_MODEL1, DEFAULT_MODEL2, load_settings
 
 
 def detect_device(requested: str = "auto") -> torch.device:
@@ -45,6 +44,7 @@ def translate_texts(
     batch_size: int = 16,
     num_beams: int = 4,
     max_length: int = 512,
+    hf_token: str | None = None,
 ) -> tuple[list[str], dict[str, Any]]:
     """Run length-sorted batched MarianMT translation and return predictions + runtime metadata."""
     if not texts:
@@ -64,14 +64,16 @@ def translate_texts(
     # Explicitly enforce float32 on CPU/MPS even when model config specifies float16
     # (e.g., Helsinki-NLP/opus-mt-tc-big-en-fr) to avoid slow/unsupported CPU half ops.
     target_dtype = torch.float16 if device.type == "cuda" else torch.float32
+    resolved_token = hf_token if hf_token is not None else load_settings().hf_token
+    auth_kwargs: dict[str, Any] = {"token": resolved_token} if resolved_token else {}
 
     t_load = time.perf_counter()
     print(f"[translate] Loading {model_name} on {device} ({target_dtype})...")
-    tokenizer = MarianTokenizer.from_pretrained(model_name)
+    tokenizer = MarianTokenizer.from_pretrained(model_name, **auth_kwargs)
     try:
-        model = MarianMTModel.from_pretrained(model_name, dtype=target_dtype)
+        model = MarianMTModel.from_pretrained(model_name, dtype=target_dtype, **auth_kwargs)
     except TypeError:
-        model = MarianMTModel.from_pretrained(model_name, torch_dtype=target_dtype)
+        model = MarianMTModel.from_pretrained(model_name, torch_dtype=target_dtype, **auth_kwargs)
     model = model.to(device=device, dtype=target_dtype)
     model.eval()
     load_seconds = round(time.perf_counter() - t_load, 3)
@@ -163,8 +165,10 @@ def run_or_load_translations(
     batch_size: int | None = None,
     num_beams: int = 4,
     force_retranslate: bool = False,
+    hf_token: str | None = None,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Run batched inference for both models with incremental disk caching."""
+    resolved_token = hf_token if hf_token is not None else load_settings().hf_token
     device = detect_device(device_str)
     resolved_batch_size = (
         int(batch_size)
@@ -230,6 +234,7 @@ def run_or_load_translations(
             device=device,
             batch_size=resolved_batch_size,
             num_beams=num_beams,
+            hf_token=resolved_token,
         )
         m1_meta["from_cache"] = False
         df["hyp_model1"] = hyps1
@@ -246,6 +251,7 @@ def run_or_load_translations(
             device=device,
             batch_size=resolved_batch_size,
             num_beams=num_beams,
+            hf_token=resolved_token,
         )
         m2_meta["from_cache"] = False
         df["hyp_model2"] = hyps2
